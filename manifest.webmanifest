@@ -1,12 +1,12 @@
 {
- "name": "ปฏิทินตารางเวร",
- "short_name": "ตารางเวร",
+ "name": "เวรโรงฟักบ่อพลอย",
+ "short_name": "เวรบ่อพลอย",
  "lang": "th",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "background_color": "#f2f4f8",
- "theme_color": "#312e81",
+ "theme_color": "#115e59",
  "icons": [
   {
    "src": "icon-192.png",
