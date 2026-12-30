@@ -143,7 +143,7 @@ dialog::backdrop{background:#020617a6}
 .dhead{display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--card);padding:14px 0 8px;z-index:3}
 .dhead h2{flex:1}
 label{display:block;margin-top:10px;font-weight:600;font-size:.95rem}
-input[type=text],input[type=date],input[type=time],input[type=number],select{display:block;width:100%;min-width:0;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:6px 10px;font-weight:400}
+input[type=text],input[type=password],input[type=date],input[type=time],input[type=number],select{display:block;width:100%;min-width:0;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:6px 10px;font-weight:400}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .two .btn{margin-top:8px}
 .btn[aria-pressed="true"]{border:3px solid var(--accent)}
@@ -232,6 +232,14 @@ h3{margin-top:16px;font-size:1rem}
   <button class="btn primary block" id="copyGo">เติมตาราง</button>
 </dialog>
 
+<dialog id="keyDlg"><div class="dhead"><h2>🔑 รหัสผู้ดูแล</h2><button class="btn icon" data-close aria-label="ปิด">✕</button></div>
+  <p class="small">ใส่ token ของ GitHub ครั้งเดียว เก็บไว้เฉพาะเครื่องนี้ ห้ามส่งให้คนอื่น</p>
+  <label>Token<input type="password" id="ghKey" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></label>
+  <p class="small"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">สร้าง token ที่ GitHub</a> · Repository access: เลือกเฉพาะ repo ตารางเวร · Permissions: Contents = Read and write</p>
+  <button class="btn primary block" id="keySave">บันทึกรหัส</button>
+  <button class="btn block" id="keyDel">ลบรหัสออกจากเครื่องนี้</button>
+</dialog>
+
 <dialog id="sendDlg"><div class="dhead"><h2 id="sendTitle"></h2><button class="btn icon" data-close aria-label="ปิด">✕</button></div>
   <button class="btn primary block" id="pngBtn">🖼️ รูปภาพ PNG (ส่งทาง LINE)</button>
   <button class="btn block" id="xlsxBtn">📊 ไฟล์ Excel (.xlsx)</button>
@@ -240,6 +248,8 @@ h3{margin-top:16px;font-size:1rem}
   <label>ปฏิทินมือถือ (.ics) ของ<select id="who"></select></label>
   <button class="btn block" id="icsBtn">📆 ดาวน์โหลด .ics เดือนนี้</button>
   <h3>อัปเดตให้ทุกเครื่อง</h3>
+  <button class="btn primary block" id="pushBtn" hidden>🚀 ส่งให้ทุกเครื่อง</button>
+  <button class="btn block" id="keyBtn" hidden>🔑 รหัสผู้ดูแล</button>
   <button class="btn block" id="pubBtn">🌐 สร้างไฟล์ data.json</button>
   <p class="small">สำหรับผู้ดูแลตาราง: อัปโหลดไฟล์นี้ขึ้น GitHub แล้วแอปที่ติดตั้งทุกเครื่องจะดึงไปเอง</p>
   <h3>สำรองข้อมูล</h3>
@@ -259,6 +269,7 @@ h3{margin-top:16px;font-size:1rem}
   <p id="readInfo" role="status"></p>
   <div id="readList"></div>
   <button class="btn primary block" id="readSave" hidden>บันทึกลงตาราง</button>
+  <button class="btn block" id="readPush" hidden>🚀 บันทึกและส่งให้ทุกเครื่อง</button>
 </dialog>
 <div id="msg" role="status"><span></span><button>เลิกทำ</button></div>
 
@@ -719,7 +730,7 @@ function showRead(){
     +(parsed.bad?` · มี ${parsed.bad} สัปดาห์ที่เลขวันที่หรือเวลากะไม่ตรง จึงข้ามไป`:'')
     +(parsed.unknownNames.length?` · ชื่อที่ไม่อยู่ในรายการ: ${parsed.unknownNames.join(', ')}`:'')+' กรุณาตรวจก่อนบันทึก';
   $('readList').innerHTML=parsed.days.map(x=>{const d=parse(x.k);return `<p class="${changed(x)?'changed':''}"><b>${DOW[d.getDay()]} ${lbl(d)}${x.unknown?' ⚠️':''}</b>${x.a.map((p,s)=>`${time(s)} ${p<0?'—':esc(S.names[p])}`).join(' · ')}</p>`}).join('');
-  $('readSave').hidden=false;
+  $('readSave').hidden=false;$('readPush').hidden=!gh();
 }
 
 /* อ่านไฟล์ .xlsx (zip) โดยไม่ใช้ไลบรารีภายนอก */
@@ -876,7 +887,7 @@ $('blankBtn').onclick=()=>{
 $('addFile').onchange=async ev=>{
   const f=ev.target.files[0];ev.target.value='';if(!f)return;
   $('addDlg').close();parsed=null;
-  $('readTitle').textContent='อ่านไฟล์';$('readList').innerHTML='';$('readSave').hidden=true;
+  $('readTitle').textContent='อ่านไฟล์';$('readList').innerHTML='';$('readSave').hidden=true;$('readPush').hidden=true;
   const image=f.type.startsWith('image/');
   $('readInfo').textContent=image?'กำลังอ่านรูป… อาจใช้เวลาประมาณ 1 นาที':'กำลังอ่านไฟล์…';
   $('readDlg').showModal();
@@ -919,7 +930,7 @@ async function pull(){
   if(window.claude?.use||!/^https?:$/.test(location.protocol)||pulling||document.querySelector('dialog[open]'))return;
   pulling=true;
   try{
-    const res=await fetch('data.json',{cache:'no-store'});
+    const res=await fetch('data.json?t='+Date.now(),{cache:'no-store'});
     if(res.ok){
       const r=await res.json();
       if(r.app==='team-roster'&&r.days&&r.published>seen()){
@@ -929,6 +940,7 @@ async function pull(){
           Object.assign(S,{names:data.names,slots:data.slots,brk:data.brk,otRate:data.otRate});
         });
         mark(r.published);
+        if(r.xsha)try{localStorage.setItem(XKEY,r.xsha)}catch(e){}
       }
     }
   }catch(e){/* ออฟไลน์หรือยังไม่มีไฟล์ */}
@@ -937,12 +949,18 @@ async function pull(){
 }
 /* roster.xlsx ที่วางไว้ข้างแอป: ใช้เมื่อเนื้อไฟล์เปลี่ยน และอ่านได้ครบไม่มีข้อสงสัยเท่านั้น */
 const XKEY=KEY+'.xlsx';
-async function pullExcel(){
-  let res=await fetch('roster.xlsx',{cache:'no-store'});
-  if(!res.ok)res=await fetch('roster.xlsx.xlsx',{cache:'no-store'});
-  if(!res.ok)return;
+async function fetchExcel(){
+  let res=await fetch('roster.xlsx?t='+Date.now(),{cache:'no-store'});
+  if(!res.ok)res=await fetch('roster.xlsx.xlsx?t='+Date.now(),{cache:'no-store'});
+  if(!res.ok)return null;
   const buf=await res.arrayBuffer();
   const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  return{buf,hash};
+}
+async function pullExcel(){
+  const f=await fetchExcel();
+  if(!f)return;
+  const{buf,hash}=f;
   let last='';try{last=localStorage.getItem(XKEY)||''}catch(e){}
   if(hash===last)return;
   const x=await parseExcel(buf);
@@ -953,6 +971,58 @@ async function pullExcel(){
 }
 addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 addEventListener('online',pull);
+setInterval(()=>{if(!document.hidden)pull()},120000);
+
+/* ---------- ส่งให้ทุกเครื่อง: เขียน data.json ลง repo ของแอปนี้ ---------- */
+const TOKEN='gh.token';
+const gh=()=>{
+  const owner=location.hostname.match(/^([\w-]+)\.github\.io$/)?.[1],repo=location.pathname.split('/')[1];
+  return owner&&repo&&!repo.includes('.')?{owner,repo}:null;
+};
+const token=()=>{try{return localStorage.getItem(TOKEN)||''}catch(e){return ''}};
+function askKey(msg){
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  $('ghKey').value='';$('keyDlg').showModal();if(msg)toast(msg);
+}
+let pushing=false;
+async function push(){
+  const g=gh(),key_=token();
+  if(!g||pushing)return;
+  if(!key_){askKey('ใส่รหัสผู้ดูแลก่อน แล้วกดส่งอีกครั้ง');return}
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  pushing=true;toast('กำลังส่ง…');
+  const url=`https://api.github.com/repos/${g.owner}/${g.repo}/contents/data.json`;
+  const headers={Authorization:'Bearer '+key_,Accept:'application/vnd.github+json'};
+  try{
+    let sha,remote=0;
+    const old=await fetch(url+'?t='+Date.now(),{headers,cache:'no-store'});
+    if(old.status===401){askKey('รหัสไม่ถูกต้องหรือหมดอายุ');return}
+    if(old.ok){
+      const o=await old.json();sha=o.sha;
+      try{remote=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(o.content.replace(/\s/g,'')),c=>c.charCodeAt(0)))).published||0}catch(e){}
+    }else if(old.status!==404){toast('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง');return}
+    if(remote>seen()&&!confirm('บน GitHub มีข้อมูลใหม่กว่าที่เครื่องนี้เคยรับ ต้องการส่งทับหรือไม่'))return;
+    const published=Date.now(),{theme:_,...data}=S;
+    let xsha;try{xsha=(await fetchExcel())?.hash}catch(e){}
+    const bytes=new TextEncoder().encode(JSON.stringify({...data,published,...(xsha?{xsha}:{})}));
+    const res=await fetch(url,{method:'PUT',headers,body:JSON.stringify({message:'อัปเดตตารางเวรจากแอป',content:btoa(String.fromCharCode(...bytes)),...(sha?{sha}:{})})});
+    if(res.ok){mark(published);if(xsha)try{localStorage.setItem(XKEY,xsha)}catch(e){}toast('ส่งแล้ว เครื่องอื่นจะได้ข้อมูลใน 1–10 นาที')}
+    else if(res.status===401)askKey('รหัสไม่ถูกต้องหรือหมดอายุ');
+    else if(res.status===403||res.status===404)askKey('รหัสนี้ไม่มีสิทธิ์แก้ repo '+g.repo);
+    else toast('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง');
+  }catch(e){toast('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่')}
+  finally{pushing=false}
+}
+$('pushBtn').hidden=$('keyBtn').hidden=!gh();
+$('pushBtn').onclick=push;
+$('keyBtn').onclick=()=>askKey();
+$('keySave').onclick=()=>{
+  const v=$('ghKey').value.trim();if(!v){toast('ยังไม่ได้ใส่รหัส');return}
+  try{localStorage.setItem(TOKEN,v)}catch(e){toast('เครื่องนี้เก็บรหัสไม่ได้');return}
+  $('keyDlg').close();toast('บันทึกรหัสแล้ว');
+};
+$('keyDel').onclick=()=>{try{localStorage.removeItem(TOKEN)}catch(e){}$('keyDlg').close();toast('ลบรหัสแล้ว')};
+$('readPush').onclick=()=>{$('readSave').click();push()};
 
 /* ---------- ตั้งค่า / นำทาง ---------- */
 $('setBtn').onclick=()=>{
